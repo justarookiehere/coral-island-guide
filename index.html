@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Coral Island guide</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪸</text></svg>">
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--ink:#1c2321;--muted:#5d6b67;--line:#e1e6e3;--acc:#0f766e;--acc-soft:#d7efe9;--warn:#b45309;--love:#be185d;--chip:#eef2f0;
+ --spring:#16a34a;--summer:#d97706;--fall:#c2410c;--winter:#2563eb}
+@media (prefers-color-scheme:dark){:root{--bg:#111615;--card:#1a2120;--ink:#e6ecea;--muted:#9aa8a4;--line:#2a3432;--acc:#2dd4bf;--acc-soft:#173a35;--warn:#fbbf24;--love:#f472b6;--chip:#243030;
+ --spring:#4ade80;--summer:#fbbf24;--fall:#fb923c;--winter:#60a5fa}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 14px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;gap:8px;align-items:center}
+h1{font-size:17px;margin:0;white-space:nowrap}
+#q{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+#q:focus{outline:2px solid var(--acc);border-color:transparent}
+nav{display:flex;gap:4px;overflow-x:auto;padding:10px 0 8px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;font:inherit;font-size:14px;border:0;border-radius:999px;padding:6px 12px;background:var(--chip);color:var(--ink);cursor:pointer}
+nav button[aria-selected=true]{background:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){nav button[aria-selected=true]{color:#062b27}}
+main{padding:12px 14px calc(env(safe-area-inset-bottom) + 40px);max-width:900px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.bar select,.bar label{font:inherit;font-size:14px}
+select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:var(--card);color:var(--ink);padding:6px 10px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:8px}
+.card h3{margin:0 0 3px;font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.card h3 small{font-weight:400;color:var(--muted);font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin-top:4px}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.chip{font-size:12.5px;background:var(--chip);border-radius:999px;padding:2px 9px;cursor:pointer;border:0;color:var(--ink);font-family:inherit}
+.chip.love{background:color-mix(in srgb,var(--love) 16%,transparent);color:var(--love)}
+.tag{font-size:12px;border-radius:6px;padding:1px 7px;background:var(--chip);color:var(--muted)}
+.s-spring{color:var(--spring)}.s-summer{color:var(--summer)}.s-fall{color:var(--fall)}.s-winter{color:var(--winter)}
+.heart{color:var(--love)}
+.muted{color:var(--muted)}
+.count{font-size:13px;color:var(--muted);margin:0 0 8px}
+h2{font-size:15px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+h2:first-child{margin-top:4px}
+details summary{cursor:pointer;color:var(--acc);font-size:13.5px;margin-top:5px}
+.off-item{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:14.5px}
+.off-item:first-of-type{border-top:0}
+.off-item input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+.off-item.done span{text-decoration:line-through;color:var(--muted)}
+.prog{height:6px;background:var(--chip);border-radius:9px;overflow:hidden;margin:6px 0 2px}
+.prog i{display:block;height:100%;background:var(--acc)}
+.empty{padding:30px 0;text-align:center;color:var(--muted)}
+footer{font-size:12px;color:var(--muted);text-align:center;margin-top:24px}
+footer a{color:inherit}
+.today-grid{display:grid;gap:8px}
+@media (min-width:700px){.today-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>🪸 Coral Island</h1><input id="q" type="search" placeholder="Search anything… (item, villager, fish)" autocomplete="off"></div>
+  <nav id="tabs" role="tablist"></nav>
+</header>
+<main id="main"></main>
+<script src="data.js"></script>
+<script>
+"use strict";
+const CI = window.CI;
+const SEASONS = ["Spring","Summer","Fall","Winter"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("ci:"+k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("ci:"+k, JSON.stringify(v)); }catch(e){} }
+};
+const seasonsOf = s => { s = (s||"").toLowerCase(); if (/any/.test(s) && !/(spring|summer|fall|winter)/.test(s.replace(/any[^•]*tilling[^•]*/,""))) return SEASONS.slice();
+  return SEASONS.filter(x => s.includes(x.toLowerCase())); };
+const seasonTags = s => seasonsOf(s).map(x => `<span class="s-${x.toLowerCase()}">${x}</span>`).join(" · ") || esc(s || "—");
+const money = n => n == null ? "—" : `${n.toLocaleString()} 🪙`;
+const norm = s => (s||"").toLowerCase().replace(/[^a-z0-9 ]/g, "");
+
+// ---- reverse index: item -> who loves / likes, offerings, recipes
+const itemIndex = new Map();
+const addIdx = (item, kind, what) => { const k = norm(item); if (!itemIndex.has(k)) itemIndex.set(k, {name:item, love:[], like:[], offer:[], recipe:[]}); itemIndex.get(k)[kind].push(what); };
+CI.villagers.forEach(v => { v.loves.forEach(i => addIdx(i, "love", v.name)); v.likes.forEach(i => addIdx(i, "like", v.name)); });
+CI.offerings.forEach(o => o.items.forEach(i => addIdx(i.item, "offer", `${o.altar} altar · ${o.name}`)));
+CI.recipes.forEach(r => { r.ingredients = r.ingredients.map(i => i.split("//").join(" or ")); r.ingredients.forEach(i => i.split(" or ").forEach(x => addIdx(x, "recipe", r.name))); });
+
+// ---- state
+const state = { tab: store.get("tab", "today"), season: store.get("season", SEASONS[0]), day: store.get("day", 1), q: "" };
+const offDone = new Set(store.get("offerings", []));
+const filt = { fishSeason: "all", bugSeason: "all", bugType: "all", cropSeason: "all", cropSort: "name", villRom: false };
+
+const TABS = [["today","Today"],["villagers","Villagers"],["crops","Crops"],["fish","Fish"],["bugs","Bugs & critters"],["offerings","Offerings"],["recipes","Recipes"]];
+function renderTabs(){
+  $("#tabs").innerHTML = TABS.map(([k,l]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab===k && !state.q}">${l}</button>`).join("");
+}
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  state.tab = b.dataset.tab; store.set("tab", state.tab); state.q = ""; $("#q").value = ""; render(); window.scrollTo(0,0); });
+let qTimer; $("#q").addEventListener("input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); render(); }, 120); });
+document.addEventListener("click", e => { const c = e.target.closest("[data-search]"); if (!c) return;
+  state.q = c.dataset.search; $("#q").value = state.q; render(); window.scrollTo(0,0); });
+
+const segment = (key, opts, cur) => `<div class="seg" data-seg="${key}">${opts.map(([v,l]) => `<button data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join("")}</div>`;
+document.addEventListener("click", e => { const b = e.target.closest(".seg button"); if (!b) return;
+  const key = b.parentElement.dataset.seg; if (key === "season") { state.season = b.dataset.v; store.set("season", state.season); } else filt[key] = b.dataset.v; render(); });
+const seasonSeg = key => segment(key, [["all","All"], ...SEASONS.map(s => [s,s])], filt[key]);
+
+// ---- cards
+const chipList = (items, cls="") => `<div class="chips">${items.map(i => `<button class="chip ${cls}" data-search="${esc(i)}">${esc(i)}</button>`).join("")}</div>`;
+function villagerCard(v, full=true){
+  return `<div class="card"><h3>${esc(v.name)} ${v.romance ? '<span class="heart" title="Marriage candidate">♥</span>' : ""}<small>${esc(v.occupation || v.type)}</small></h3>
+  <dl class="kv"><dt>Birthday</dt><dd>${seasonTags(v.birthday)} ${esc((v.birthday.match(/\d+/)||[""])[0])}</dd>${v.home ? `<dt>Lives</dt><dd>${esc(v.home)}</dd>` : ""}</dl>
+  <div class="muted" style="font-size:13px;margin-top:6px">Loves</div>${chipList(v.loves, "love")}
+  ${full && v.likes.length ? `<details data-likes="${esc(v.name)}"><summary>Likes (${v.likes.length})</summary></details>` : ""}</div>`;
+}
+function cropCard(c){
+  return `<div class="card"><h3>${esc(c.name)} <small>${esc(c.type)}${c.rank ? ` · rank ${esc(c.rank)}` : ""}</small></h3>
+  <dl class="kv"><dt>Season</dt><dd>${seasonTags(c.season)}</dd>
+  <dt>Grows</dt><dd>${c.growth ?? "—"} days${c.regrowth ? ` · regrows every ${c.regrowth} days` : " · single harvest"}</dd>
+  <dt>Seed</dt><dd>${esc(c.seed || "—")}${c.seed_price ? ` · ${money(c.seed_price)}` : ""}</dd>
+  <dt>Sells</dt><dd>${money(c.sell)}</dd></dl></div>`;
+}
+function catchCard(f){
+  return `<div class="card"><h3>${esc(f.name)} <small>${esc(f.type || "Fish")}${f.rarity ? ` · ${esc(f.rarity)}` : ""}${f.difficulty ? ` · ${esc(f.difficulty)}` : ""}</small></h3>
+  <dl class="kv"><dt>Where</dt><dd>${esc(f.location || "—")}</dd><dt>Season</dt><dd>${seasonTags(f.season)}</dd>
+  <dt>Time</dt><dd>${esc(f.time || "Any")}</dd><dt>Weather</dt><dd>${esc(f.weather || "Any")}</dd><dt>Sells</dt><dd>${money(f.sell)}</dd></dl></div>`;
+}
+function recipeCard(r){
+  return `<div class="card"><h3>${esc(r.name)} <small>${esc(r.utensil)}${r.buff ? ` · ${esc(r.buff)} buff` : ""}</small></h3>
+  ${chipList(r.ingredients)}
+  <dl class="kv"><dt>Recipe</dt><dd>${esc(r.recipe_from || "—")}</dd><dt>Restores</dt><dd>${r.health ?? "—"} HP · ${r.energy ?? "—"} energy</dd><dt>Sells</dt><dd>${money(r.sell)}</dd></dl></div>`;
+}
+const offKey = (o, i) => `${o.altar}|${o.name}|${i.item}`;
+function offeringCard(o){
+  const done = o.items.filter(i => offDone.has(offKey(o,i))).length;
+  return `<div class="card"><h3>${esc(o.name)} <small>${esc(o.altar)} altar · ${done}/${o.items.length}</small></h3>
+  <div class="prog"><i style="width:${100*done/o.items.length}%"></i></div>
+  ${o.items.map(i => { const k = offKey(o,i), d = offDone.has(k); return `<label class="off-item ${d ? "done" : ""}"><input type="checkbox" data-off="${esc(k)}" ${d ? "checked" : ""}><span>${esc(i.item)}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.quality ? ` <span class="tag">${esc(i.quality)}</span>` : ""}</span></label>`; }).join("")}
+  ${o.reward ? `<div class="muted" style="font-size:13px;margin-top:6px">Reward: ${esc(o.reward)}</div>` : ""}</div>`;
+}
+document.addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.likes || !d.open || d.dataset.filled) return;
+  const v = CI.villagers.find(x => x.name === d.dataset.likes); if (v) { d.insertAdjacentHTML("beforeend", chipList(v.likes)); d.dataset.filled = "1"; } }, true);
+document.addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.off; if (!k) return;
+  e.target.checked ? offDone.add(k) : offDone.delete(k); store.set("offerings", [...offDone]); render(); });
+
+const inSeason = (s, season) => season === "all" || seasonsOf(s).includes(season);
+const list = (arr, fn, what) => `<p class="count">${arr.length} ${what}</p>` + (arr.map(fn).join("") || `<div class="empty">Nothing here</div>`);
+
+// ---- views
+const V = {
+  today(){
+    const s = state.season, day = +state.day;
+    const bdays = CI.villagers.map(v => { const [ss, dd] = [seasonsOf(v.birthday)[0], +(v.birthday.match(/\d+/)||[0])[0]];
+      let diff = (SEASONS.indexOf(ss) - SEASONS.indexOf(s)) * 28 + (dd - day); if (diff < 0) diff += 112; return {v, diff}; })
+      .filter(x => x.diff <= 7).sort((a,b) => a.diff - b.diff);
+    const crops = CI.crops.filter(c => seasonsOf(c.season).includes(s) && c.growth && c.growth <= 28 - day + 1);
+    const fish = CI.fish.filter(f => seasonsOf(f.season).includes(s)), bugs = CI.bugs.filter(b => seasonsOf(b.season).includes(s));
+    const days = Array.from({length:28}, (_,i) => `<option ${i+1===day?"selected":""}>${i+1}</option>`).join("");
+    return `<div class="bar">${segment("season", SEASONS.map(x => [x,x]), s)}<label>Day <select id="day">${days}</select></label></div>
+    <h2>Birthdays, next 7 days</h2>${bdays.map(({v,diff}) => `<div class="card"><h3>${esc(v.name)} <small>${diff === 0 ? "🎂 today!" : diff === 1 ? "tomorrow" : `in ${diff} days`} · ${esc(v.birthday)}</small></h3><div class="muted" style="font-size:13px">Loves</div>${chipList(v.loves, "love")}</div>`).join("") || `<div class="empty">No birthdays this week</div>`}
+    <h2>Crops you can still harvest this ${s} (${crops.length})</h2>
+    <div class="card">${chipList(crops.sort((a,b) => (b.sell||0)-(a.sell||0)).map(c => c.name))}<div class="muted" style="font-size:12.5px;margin-top:6px">Growth fits in the days left, most valuable first. Tap for details.</div></div>
+    <div class="today-grid"><div><h2>Fish in ${s} (${fish.length})</h2><div class="card">${chipList(fish.map(f => f.name))}</div></div>
+    <div><h2>Bugs & critters in ${s} (${bugs.length})</h2><div class="card">${chipList(bugs.map(b => b.name))}</div></div></div>`;
+  },
+  villagers(){
+    let v = CI.villagers; if (filt.villRom === "yes") v = v.filter(x => x.romance);
+    return `<div class="bar">${segment("villRom", [["no","Everyone"],["yes","♥ Marriage candidates"]], filt.villRom === "yes" ? "yes" : "no")}</div>` + list(v, x => villagerCard(x), "villagers");
+  },
+  crops(){
+    let c = CI.crops.filter(x => inSeason(x.season, filt.cropSeason));
+    const sorts = {name:(a,b) => a.name.localeCompare(b.name), sell:(a,b) => (b.sell||0)-(a.sell||0), growth:(a,b) => (a.growth||99)-(b.growth||99)};
+    c = [...c].sort(sorts[filt.cropSort]);
+    return `<div class="bar">${seasonSeg("cropSeason")}${segment("cropSort", [["name","A–Z"],["sell","Price"],["growth","Fastest"]], filt.cropSort)}</div>` + list(c, cropCard, "crops");
+  },
+  fish(){ return `<div class="bar">${seasonSeg("fishSeason")}</div>` + list(CI.fish.filter(x => inSeason(x.season, filt.fishSeason)), catchCard, "fish"); },
+  bugs(){
+    const b = CI.bugs.filter(x => inSeason(x.season, filt.bugSeason) && (filt.bugType === "all" || x.type === filt.bugType));
+    return `<div class="bar">${seasonSeg("bugSeason")}${segment("bugType", [["all","All"],["Insect","Insects"],["Critter","Critters"]], filt.bugType)}</div>` + list(b, catchCard, "bugs & critters");
+  },
+  offerings(){
+    const altars = [...new Set(CI.offerings.map(o => o.altar))];
+    const total = CI.offerings.reduce((n,o) => n + o.items.length, 0);
+    return `<p class="count">${offDone.size} of ${total} items offered · ticks are saved on this device</p>` +
+      altars.map(a => `<h2>${esc(a)} altar</h2>` + CI.offerings.filter(o => o.altar === a).map(offeringCard).join("")).join("");
+  },
+  recipes(){ return list(CI.recipes, recipeCard, "recipes"); },
+};
+
+function searchView(q){
+  const n = norm(q), hit = s => norm(s).includes(n);
+  const exact = itemIndex.get(n);
+  const vill = CI.villagers.filter(v => hit(v.name) || hit(v.occupation));
+  const crops = CI.crops.filter(c => hit(c.name) || hit(c.seed)), fish = CI.fish.filter(f => hit(f.name) || hit(f.location));
+  const bugs = CI.bugs.filter(b => hit(b.name) || hit(b.location)), recs = CI.recipes.filter(r => hit(r.name));
+  const items = [...itemIndex.values()].filter(i => hit(i.name) && norm(i.name) !== n).slice(0, 30);
+  let out = "";
+  if (exact) out += `<div class="card"><h3>${esc(exact.name)} <small>as a gift & ingredient</small></h3><dl class="kv">
+    <dt class="heart">Loved by</dt><dd>${exact.love.map(esc).join(", ") || "—"}</dd><dt>Liked by</dt><dd>${exact.like.map(esc).join(", ") || "—"}</dd>
+    ${exact.offer.length ? `<dt>Offering</dt><dd>${exact.offer.map(esc).join("<br>")}</dd>` : ""}${exact.recipe.length ? `<dt>Used in</dt><dd>${exact.recipe.map(esc).join(", ")}</dd>` : ""}</dl></div>`;
+  if (vill.length) out += `<h2>Villagers</h2>` + vill.map(v => villagerCard(v)).join("");
+  if (crops.length) out += `<h2>Crops</h2>` + crops.map(cropCard).join("");
+  if (fish.length) out += `<h2>Fish</h2>` + fish.map(catchCard).join("");
+  if (bugs.length) out += `<h2>Bugs & critters</h2>` + bugs.map(catchCard).join("");
+  if (recs.length) out += `<h2>Recipes</h2>` + recs.map(recipeCard).join("");
+  if (items.length) out += `<h2>Gifts & ingredients matching “${esc(q)}”</h2><div class="card">${chipList(items.map(i => i.name))}</div>`;
+  return out || `<div class="empty">Nothing found for “${esc(q)}”</div>`;
+}
+
+function render(){
+  renderTabs();
+  $("#main").innerHTML = (state.q ? searchView(state.q) : V[state.tab]()) +
+    `<footer>Data from the <a href="https://coralisland.fandom.com/">Coral Island Wiki</a> (CC BY-SA), ${esc(CI.meta.built)}. Fan-made, not affiliated with the game.</footer>`;
+  const d = $("#day"); if (d) d.onchange = () => { state.day = +d.value; store.set("day", state.day); render(); };
+}
+if (!V[state.tab]) state.tab = "today";
+render();
+</script>
+</body>
+</html>
