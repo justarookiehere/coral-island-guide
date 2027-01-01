@@ -47,6 +47,12 @@ select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background
 .s-spring{color:var(--spring)}.s-summer{color:var(--summer)}.s-fall{color:var(--fall)}.s-winter{color:var(--winter)}
 .heart{color:var(--love)}
 .muted{color:var(--muted)}
+.chip.dis{background:transparent;color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn)}
+.ex{font-size:13.5px;margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ex b{font-weight:600;margin-right:2px}
+.ex-hate b{color:var(--hate)}.ex-dislike b{color:var(--warn)}.ex-love b{color:var(--love)}.ex-like b{color:var(--acc)}.ex-neutral b{color:var(--muted)}
+.uni-like{background:var(--acc-soft);color:var(--acc)}.uni-dislike{color:var(--warn)}.uni-hate{color:var(--hate)}
+.linkbtn{font:inherit;border:0;background:none;color:var(--acc);padding:0;cursor:pointer;text-decoration:underline}
 .count{font-size:13px;color:var(--muted);margin:0 0 8px}
 h2{font-size:15px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 h2:first-child{margin-top:4px}
@@ -88,14 +94,33 @@ const money = n => n == null ? "—" : `${n.toLocaleString()} 🪙`;
 const norm = s => (s||"").toLowerCase().replace(/[^a-z0-9 ]/g, "");
 
 // ---- reverse index: item -> who loves / likes, offerings, recipes
-const likeCount = new Map();
-CI.villagers.forEach(v => v.likes.forEach(i => likeCount.set(i, (likeCount.get(i) || 0) + 1)));
-const UNIVERSAL = n => (likeCount.get(n) || 0) >= CI.villagers.length * 0.5;
-CI.villagers.forEach(v => { v.ownLikes = v.likes.filter(i => !UNIVERSAL(i)); v.uniLikes = v.likes.filter(UNIVERSAL); });
-const hateCount = new Map();
-CI.villagers.forEach(v => (v.hates || []).forEach(i => hateCount.set(i, (hateCount.get(i) || 0) + 1)));
-const UNIHATE = n => (hateCount.get(n) || 0) >= CI.villagers.length * 0.5;
-CI.villagers.forEach(v => { v.ownHates = (v.hates || []).filter(i => !UNIHATE(i)); });
+const NV = CI.villagers.length;
+const KINDS = {loves:"love", likes:"like", dislikes:"dislike", hates:"hate"};
+const REACT = new Map();   // item -> {villager: love|like|dislike|hate}
+CI.villagers.forEach(v => Object.entries(KINDS).forEach(([k, kind]) => (v[k] || []).forEach(i => {
+  if (!REACT.has(i)) REACT.set(i, {}); REACT.get(i)[v.name] = kind; })));
+const UNI = new Map();     // item -> like|dislike|hate when at least half the villagers agree
+REACT.forEach((r, i) => { const c = {love:0, like:0, dislike:0, hate:0}; Object.values(r).forEach(k => c[k]++);
+  const u = c.love + c.like >= NV / 2 ? "like" : c.dislike >= NV / 2 ? "dislike" : c.hate >= NV / 2 ? "hate" : null;
+  if (u) UNI.set(i, u); });
+function exceptions(item){
+  const u = UNI.get(item), r = REACT.get(item) || {}, ex = {love:[], like:[], dislike:[], hate:[], neutral:[]};
+  CI.villagers.forEach(v => { const k = r[v.name] || "neutral"; if (k !== u) ex[k].push(v.name); });
+  return ex;
+}
+// "real" exceptions: for a universal like, a villager who loves it is a bonus, not a problem
+const exCount = (item, ex = exceptions(item)) => Object.entries(ex).reduce((n, [k, a]) => n + (UNI.get(item) === "like" && k === "love" ? 0 : a.length), 0);
+const EXLABEL = {love:"♥ Loves it", like:"👍 Likes it", dislike:"↓ Dislikes it", hate:"✕ Hates it", neutral:"– Neutral"};
+function exHTML(item){
+  const ex = exceptions(item), u = UNI.get(item);
+  const order = u === "like" ? ["hate", "dislike", "neutral", "love"] : ["love", "like", "neutral", u === "hate" ? "dislike" : "hate"];
+  return order.filter(k => ex[k].length).map(k => `<div class="ex ex-${k}"><b>${EXLABEL[k]}:</b> ${ex[k].map(n => `<button class="chip" data-search="${esc(n)}">${esc(n)}</button>`).join(" ")}</div>`).join("");
+}
+CI.villagers.forEach(v => {
+  v.ownLikes = v.likes.filter(i => UNI.get(i) !== "like");
+  v.ownDislikes = (v.dislikes || []).filter(i => UNI.get(i) !== "dislike");
+  v.ownHates = (v.hates || []).filter(i => UNI.get(i) !== "hate");
+});
 const itemIndex = new Map();
 const addIdx = (item, kind, what) => { const k = norm(item); if (!itemIndex.has(k)) itemIndex.set(k, {name:item, love:[], like:[], hate:[], offer:[], recipe:[]}); itemIndex.get(k)[kind].push(what); };
 CI.villagers.forEach(v => { v.loves.forEach(i => addIdx(i, "love", v.name)); v.likes.forEach(i => addIdx(i, "like", v.name)); });
@@ -106,15 +131,17 @@ CI.recipes.forEach(r => { r.ingredients = r.ingredients.map(i => i.split("//").j
 // ---- state
 const state = { tab: store.get("tab", "today"), season: store.get("season", SEASONS[0]), day: store.get("day", 1), q: "" };
 const offDone = new Set(store.get("offerings", []));
-const filt = { fishSeason: "all", bugSeason: "all", bugType: "all", cropSeason: "all", cropSort: "name", villRom: false };
+const filt = { fishSeason: "all", bugSeason: "all", bugType: "all", cropSeason: "all", cropSort: "name", villRom: false, giftKind: "like" };
 
-const TABS = [["today","Today"],["villagers","Villagers"],["crops","Crops"],["fish","Fish"],["bugs","Bugs & critters"],["offerings","Offerings"],["recipes","Recipes"]];
+const TABS = [["today","Today"],["villagers","Villagers"],["gifts","Gifts"],["crops","Crops"],["fish","Fish"],["bugs","Bugs & critters"],["offerings","Offerings"],["recipes","Recipes"]];
 function renderTabs(){
   $("#tabs").innerHTML = TABS.map(([k,l]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab===k && !state.q}">${l}</button>`).join("");
 }
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
   state.tab = b.dataset.tab; store.set("tab", state.tab); state.q = ""; $("#q").value = ""; render(); window.scrollTo(0,0); });
 let qTimer; $("#q").addEventListener("input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); render(); }, 120); });
+document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (!g) return;
+  state.tab = g.dataset.goto; store.set("tab", state.tab); state.q = ""; $("#q").value = ""; render(); window.scrollTo(0,0); });
 document.addEventListener("click", e => { const c = e.target.closest("[data-search]"); if (!c) return;
   state.q = c.dataset.search; $("#q").value = state.q; render(); window.scrollTo(0,0); });
 
@@ -125,13 +152,12 @@ const seasonSeg = key => segment(key, [["all","All"], ...SEASONS.map(s => [s,s])
 
 // ---- cards
 const chipList = (items, cls="") => `<div class="chips">${items.map(i => `<button class="chip ${cls}" data-search="${esc(i)}">${esc(i)}</button>`).join("")}</div>`;
-function villagerCard(v, full=true){
+function villagerCard(v){
+  const sec = (label, items, cls = "", note = "") => items.length ? `<div class="muted" style="font-size:13px;margin-top:6px">${label}${note}</div>${chipList(items, cls)}` : "";
   return `<div class="card"><h3>${esc(v.name)} ${v.romance ? '<span class="heart" title="Marriage candidate">♥</span>' : ""}<small>${esc(v.occupation || v.type)}</small></h3>
   <dl class="kv"><dt>Birthday</dt><dd>${seasonTags(v.birthday)} ${esc((v.birthday.match(/\d+/)||[""])[0])}</dd>${v.home ? `<dt>Lives</dt><dd>${esc(v.home)}</dd>` : ""}</dl>
-  <div class="muted" style="font-size:13px;margin-top:6px">Loves</div>${chipList(v.loves, "love")}
-  <div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${v.ownLikes.length ? chipList(v.ownLikes) : `<div class="muted" style="font-size:13px">Just the universal likes: most crops, dishes and drinks everyone likes</div>`}
-  ${full && v.uniLikes.length ? `<details data-likes="${esc(v.name)}"><summary>Also likes ${v.uniLikes.length} universal gifts</summary></details>` : ""}
-  ${v.ownHates.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Hates <span style="font-size:12px">(besides universal hates like trash)</span></div>${chipList(v.ownHates, "hate")}` : ""}</div>`;
+  ${sec("Loves", v.loves, "love")}${sec("Likes", v.ownLikes)}${sec("Dislikes", v.ownDislikes, "dis")}${sec("Hates", v.ownHates, "hate")}
+  <div class="muted" style="font-size:12.5px;margin-top:7px">Plus the universal gifts, <button class="linkbtn" data-goto="gifts">see Gifts</button>. Anything listed above overrides them.</div></div>`;
 }
 function cropCard(c){
   return `<div class="card"><h3>${esc(c.name)} <small>${esc(c.type)}${c.rank ? ` · rank ${esc(c.rank)}` : ""}</small></h3>
@@ -158,8 +184,6 @@ function offeringCard(o){
   ${o.items.map(i => { const k = offKey(o,i), d = offDone.has(k); return `<label class="off-item ${d ? "done" : ""}"><input type="checkbox" data-off="${esc(k)}" ${d ? "checked" : ""}><span>${esc(i.item)}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.quality ? ` <span class="tag">${esc(i.quality)}</span>` : ""}</span></label>`; }).join("")}
   ${o.reward ? `<div class="muted" style="font-size:13px;margin-top:6px">Reward: ${esc(o.reward)}</div>` : ""}</div>`;
 }
-document.addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.likes || !d.open || d.dataset.filled) return;
-  const v = CI.villagers.find(x => x.name === d.dataset.likes); if (v) { d.insertAdjacentHTML("beforeend", chipList(v.uniLikes)); d.dataset.filled = "1"; } }, true);
 document.addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.off; if (!k) return;
   e.target.checked ? offDone.add(k) : offDone.delete(k); store.set("offerings", [...offDone]); render(); });
 
@@ -205,6 +229,21 @@ const V = {
       altars.map(a => `<h2>${esc(a)} altar</h2>` + CI.offerings.filter(o => o.altar === a).map(offeringCard).join("")).join("");
   },
   recipes(){ return list(CI.recipes, recipeCard, "recipes"); },
+  gifts(){
+    const u = filt.giftKind, cls = {like:"", dislike:"dis", hate:"hate"}[u];
+    const items = [...UNI].filter(([, k]) => k === u).map(([i]) => ({i, n: exCount(i)}));
+    const clean = items.filter(x => !x.n).sort((a, b) => a.i.localeCompare(b.i));
+    const rest = items.filter(x => x.n).sort((a, b) => a.n - b.n || a.i.localeCompare(b.i));
+    const verb = {like:"likes", dislike:"dislikes", hate:"hates"}[u];
+    const intro = {like:"Safe gifts for anyone. A villager's loved gifts are still better.",
+                   dislike:"Avoid giving these, unless the villager is listed as an exception that likes it.",
+                   hate:"Never give these, unless the villager is listed as an exception."}[u];
+    return `<div class="bar">${segment("giftKind", [["like", "👍 Liked by all"], ["dislike", "↓ Disliked"], ["hate", "✕ Hated"]], u)}</div>
+    <p class="count">${intro}</p>
+    <h2>Everyone ${verb} these, no exceptions (${clean.length})</h2><div class="card">${chipList(clean.map(x => x.i), cls)}</div>
+    <h2>Everyone ${verb} these, except… (${rest.length}, fewest exceptions first)</h2>
+    ${rest.map(x => `<div class="card"><h3>${esc(x.i)} <small>${x.n} exception${x.n > 1 ? "s" : ""}</small></h3>${exHTML(x.i)}</div>`).join("")}`;
+  },
 };
 
 function searchView(q){
@@ -215,10 +254,12 @@ function searchView(q){
   const bugs = CI.bugs.filter(b => hit(b.name) || hit(b.location)), recs = CI.recipes.filter(r => hit(r.name));
   const items = [...itemIndex.values()].filter(i => hit(i.name) && norm(i.name) !== n).slice(0, 30);
   let out = "";
-  if (exact) out += `<div class="card"><h3>${esc(exact.name)} <small>as a gift & ingredient</small></h3><dl class="kv">
-    <dt class="heart">Loved by</dt><dd>${exact.love.map(esc).join(", ") || "—"}</dd><dt>Liked by</dt><dd>${UNIVERSAL(exact.name) ? `almost everyone (universal like, ${exact.like.length} villagers)` : exact.like.map(esc).join(", ") || "—"}</dd>
-    <dt style="color:var(--hate)">Hated by</dt><dd>${UNIHATE(exact.name) ? "almost everyone (universal hate)" : exact.hate.map(esc).join(", ") || "—"}</dd>
-    ${exact.offer.length ? `<dt>Offering</dt><dd>${exact.offer.map(esc).join("<br>")}</dd>` : ""}${exact.recipe.length ? `<dt>Used in</dt><dd>${exact.recipe.map(esc).join(", ")}</dd>` : ""}</dl></div>`;
+  if (exact) { const u = UNI.get(exact.name), r = REACT.get(exact.name) || {};
+    const who = k => Object.keys(r).filter(n => r[n] === k).map(esc).join(", ") || "—";
+    out += `<div class="card"><h3>${esc(exact.name)} <small>as a gift & ingredient</small></h3>` +
+      (u ? `<div><span class="tag uni-${u}">Universally ${u}d</span> ${exCount(exact.name) ? "except:" : "by everyone, no exceptions"}</div>${exHTML(exact.name)}`
+         : `<dl class="kv"><dt class="heart">Loved by</dt><dd>${who("love")}</dd><dt>Liked by</dt><dd>${who("like")}</dd><dt>Disliked by</dt><dd>${who("dislike")}</dd><dt style="color:var(--hate)">Hated by</dt><dd>${who("hate")}</dd></dl>`) +
+      `<dl class="kv">${exact.offer.length ? `<dt>Offering</dt><dd>${exact.offer.map(esc).join("<br>")}</dd>` : ""}${exact.recipe.length ? `<dt>Used in</dt><dd>${exact.recipe.map(esc).join(", ")}</dd>` : ""}</dl></div>`; }
   if (vill.length) out += `<h2>Villagers</h2>` + vill.map(v => villagerCard(v)).join("");
   if (crops.length) out += `<h2>Crops</h2>` + crops.map(cropCard).join("");
   if (fish.length) out += `<h2>Fish</h2>` + fish.map(catchCard).join("");
@@ -230,10 +271,13 @@ function searchView(q){
 
 function render(){
   renderTabs();
+  if (!state.q && location.hash.slice(1) !== state.tab) history.replaceState(null, "", "#" + state.tab);
   $("#main").innerHTML = (state.q ? searchView(state.q) : V[state.tab]()) +
     `<footer>Data from the <a href="https://coralisland.fandom.com/">Coral Island Wiki</a> (CC BY-SA), ${esc(CI.meta.built)}. Fan-made, not affiliated with the game.</footer>`;
   const d = $("#day"); if (d) d.onchange = () => { state.day = +d.value; store.set("day", state.day); render(); };
 }
+const fromHash = () => { const h = decodeURIComponent(location.hash.slice(1)); if (V[h]) { state.tab = h; state.q = ""; } };
+fromHash(); window.addEventListener("hashchange", () => { fromHash(); render(); });
 if (!V[state.tab]) state.tab = "today";
 render();
 </script>

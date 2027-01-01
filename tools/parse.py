@@ -70,14 +70,15 @@ for t, txt in P["Infobox character"].items():
                  "occupation": clean(p.get("occupation")), "type": clean(p.get("type")),
                  "romance": p.get("romance", "").strip() in ("1", "yes", "true"),
                  "home": clean(p.get("residency")), "family": clean(p.get("family"))})
-love, like, hate = {}, {}, {}
+love, like, hate, dislike = {}, {}, {}, {}
 for cat, items in raw["gifts"].items():
-    m = re.match(r"(Loved|Liked|Hated) gift by (.+)", cat)
-    if m: {"Loved": love, "Liked": like, "Hated": hate}[m.group(1)][m.group(2)] = sorted(items)
+    m = re.match(r"(Loved|Liked|Hated|Disliked) gift by (.+)", cat)
+    if m: {"Loved": love, "Liked": like, "Hated": hate, "Disliked": dislike}[m.group(1)][m.group(2)] = sorted(items)
 for v in vill:
     v["loves"] = love.get(v["page"], love.get(v["name"], []))
     v["likes"] = like.get(v["page"], like.get(v["name"], []))
     v["hates"] = hate.get(v["page"], hate.get(v["name"], []))
+    v["dislikes"] = dislike.get(v["page"], dislike.get(v["name"], []))
 data["villagers"] = sorted(vill, key=lambda x: x["name"])
 
 # ---- crops

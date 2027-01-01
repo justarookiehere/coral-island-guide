@@ -34,7 +34,8 @@ for tpl in ["Infobox character", "Infobox crop", "Infobox fish", "Infobox bug", 
 pages["Lake Temple"] = contents(["Lake Temple"])
 cats = all_list("allcategories", action="query", list="allcategories", aclimit=500, acprefix="Loved gift by ") + \
        all_list("allcategories", action="query", list="allcategories", aclimit=500, acprefix="Liked gift by ") + \
-       all_list("allcategories", action="query", list="allcategories", aclimit=500, acprefix="Hated gift by ")
+       all_list("allcategories", action="query", list="allcategories", aclimit=500, acprefix="Hated gift by ") + \
+       all_list("allcategories", action="query", list="allcategories", aclimit=500, acprefix="Disliked gift by ")
 gifts = {}
 for c in cats:
     name = c["category"] if isinstance(c, dict) and "category" in c else c.get("*") or c.get("title")
