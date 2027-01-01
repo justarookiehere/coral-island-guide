@@ -34,6 +34,12 @@ select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--acc-soft);color:var(--acc);font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:8px}
+.upgrade-shop summary{cursor:pointer;font-weight:600}
+.upgrade-row small{font-weight:400;color:var(--muted);font-size:13px}
+.upgrade-shop h4{margin:14px 0 0;color:var(--muted);font-size:14px}
+.upgrade-row{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.upgrade-row h3{justify-content:space-between}
+.upgrade-row h3 span{display:inline-flex;align-items:center;gap:6px}
 .card h3{margin:0 0 3px;font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .card h3 small{font-weight:400;color:var(--muted);font-size:13px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin-top:4px}
@@ -67,9 +73,9 @@ details summary{cursor:pointer;color:var(--acc);font-size:13.5px;margin-top:5px}
 footer{font-size:12px;color:var(--muted);text-align:center;margin-top:24px}
 footer a{color:inherit}
 .today-grid{display:grid;gap:8px}
-@media (min-width:700px){.today-grid{grid-template-columns:1fr 1fr}}
+@media (min-width:700px){.today-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .top,nav{max-width:872px;margin:auto}
-nav{display:grid;grid-template-columns:repeat(8,auto)}
+nav{display:grid;grid-template-columns:repeat(7,1fr)}
 nav button,.seg button,select,.chip{min-height:38px}
 .chip{font-size:14px;padding:5px 11px}
 .seg{max-width:100%}
@@ -78,11 +84,21 @@ nav button,.seg button,select,.chip{min-height:38px}
 .date{display:flex;align-items:center;gap:8px}
 @media(max-width:760px){
  nav{grid-template-columns:repeat(4,1fr)}
+ nav button:nth-last-child(-n+2){grid-column:span 2}
  nav button{padding:4px 2px;font-size:13px}
  .bar .seg{flex:1 1 auto}
  .seg button{flex:auto}
 }
 @media(max-width:420px){h1{font-size:14px}nav button{font-size:12px}}
+.icon,.portrait{display:inline-block;flex:none;background-repeat:no-repeat;vertical-align:middle}
+.icon{width:24px;height:24px;background-image:url("items.webp?v=2b7e38aee1");background-size:768px auto}
+.portrait{width:48px;height:48px;border-radius:50%;background-image:url("portraits.webp?v=aebafc97fb");background-size:384px auto;background-color:var(--acc-soft)}
+.card h3{align-items:center;overflow-wrap:anywhere}
+.chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.kv{grid-template-columns:auto minmax(0,1fr);overflow-wrap:anywhere}
+.off-item{overflow-wrap:anywhere}
+.product{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px}
+.product>span{white-space:nowrap;font-size:14px}
 </style>
 </head>
 <body>
@@ -91,7 +107,10 @@ nav button,.seg button,select,.chip{min-height:38px}
   <nav id="tabs" role="tablist"></nav>
 </header>
 <main id="main"></main>
-<script src="data.js?v=bd70826570"></script>
+<script src="data.js?v=99b9f3b21d"></script>
+<script src="images.js?v=34f14e2867"></script>
+<script src="collections.js?v=ffd871b96a"></script>
+<script src="upgrades.js?v=0f3f306e94"></script>
 <script>
 "use strict";
 const CI = window.CI;
@@ -144,11 +163,17 @@ CI.offerings.forEach(o => o.items.forEach(i => addIdx(i.item, "offer", `${o.alta
 CI.recipes.forEach(r => { r.ingredients = r.ingredients.map(i => i.split("//").join(" or ")); r.ingredients.forEach(i => i.split(" or ").forEach(x => addIdx(x, "recipe", r.name))); });
 
 // ---- state
-const state = { tab: store.get("tab", "today"), season: store.get("season", SEASONS[0]), day: store.get("day", 1), q: "" };
+const tabKey = key => key === "bugs" ? "insects" : key;
+const state = { tab: tabKey(store.get("tab", "today")), season: store.get("season", SEASONS[0]), day: store.get("day", 1), q: "" };
 const offDone = new Set(store.get("offerings", []));
-const filt = { fishSeason: "all", bugSeason: "all", bugType: "all", cropSeason: "all", cropSort: "name", villRom: false, giftKind: "like" };
+const filt = { fishSeason: "all", insectSeason: "all", critterSeason: "all", cropSeason: "all", cropSort: "name", villRom: false, giftKind: "like" };
 
-const TABS = [["today","Today"],["villagers","Villagers"],["gifts","Gifts"],["crops","Crops"],["fish","Fish"],["bugs","Bugs & critters"],["offerings","Offerings"],["recipes","Recipes"]];
+const TABS = [
+  ["today","Today"], ["villagers","Villagers"], ["gifts","Gifts"], ["crops","Crops"],
+  ["animals","Animals"], ["fish","Fish"], ["insects","Insects"], ["critters","Critters"],
+  ["artifacts","Artifacts"], ["fossils","Fossils"], ["gems","Gems"], ["recipes","Recipes"],
+  ["upgrades","Upgrades"], ["offerings","Offerings"]
+];
 function renderTabs(){
   $("#tabs").innerHTML = TABS.map(([k,l]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab===k && !state.q}">${l}</button>`).join("");
 }
@@ -188,28 +213,42 @@ document.addEventListener("click", e => { const b = e.target.closest(".seg butto
 const seasonSeg = key => segment(key, [["all","All"], ...SEASONS.map(s => [s,s])], filt[key]);
 
 // ---- cards
-const chipList = (items, cls="") => `<div class="chips">${items.map(i => `<button class="chip ${cls}" data-search="${esc(i)}">${esc(i)}</button>`).join("")}</div>`;
+function imageCell(kind, index, columns, size){
+  if (index === undefined) return "";
+  const x = -(index % columns) * size;
+  const y = -Math.floor(index / columns) * size;
+  return `<span aria-hidden="true" class="${kind}" style="background-position:${x}px ${y}px"></span>`;
+}
+function portrait(name){
+  return imageCell("portrait", portraitCells[name], 8, 48);
+}
+function itemIcon(name){
+  const key = norm(name).replaceAll(" ", "");
+  return imageCell("icon", itemCells[key], 32, 24);
+}
+const chipList = (items, cls="") => `<div class="chips">${items.map(i => `<button class="chip ${cls}" data-search="${esc(i)}">${itemIcon(i)}${esc(i)}</button>`).join("")}</div>`;
 function villagerCard(v){
   const sec = (label, items, cls = "", note = "") => items.length ? `<div class="muted" style="font-size:13px;margin-top:6px">${label}${note}</div>${chipList(items, cls)}` : "";
-  return `<div class="card"><h3>${esc(v.name)} ${v.romance ? '<span class="heart" title="Marriage candidate">♥</span>' : ""}<small>${esc(v.occupation || v.type)}</small></h3>
+  return `<div class="card"><h3>${portrait(v.name)}${esc(v.name)} ${v.romance ? '<span class="heart" title="Marriage candidate">♥</span>' : ""}<small>${esc(v.occupation || v.type)}</small></h3>
   <dl class="kv"><dt>Birthday</dt><dd>${seasonTags(v.birthday)} ${esc((v.birthday.match(/\d+/)||[""])[0])}</dd>${v.home ? `<dt>Lives</dt><dd>${esc(v.home)}</dd>` : ""}</dl>
   ${sec("Loves", v.loves, "love")}${sec("Likes", v.ownLikes)}${sec("Dislikes", v.ownDislikes, "dis")}${sec("Hates", v.ownHates, "hate")}
   <div class="muted" style="font-size:12.5px;margin-top:7px">Plus the universal gifts, <button class="linkbtn" data-goto="gifts">see Gifts</button>. Anything listed above overrides them.</div></div>`;
 }
 function cropCard(c){
-  return `<div class="card"><h3>${esc(c.name)} <small>${esc(c.type)}${c.rank ? ` · rank ${esc(c.rank)}` : ""}</small></h3>
+  return `<div class="card"><h3>${itemIcon(c.name)}${esc(c.name)} <small>${esc(c.type)}${c.rank ? ` · rank ${esc(c.rank)}` : ""}</small></h3>
   <dl class="kv"><dt>Season</dt><dd>${seasonTags(c.season)}</dd>
   <dt>Grows</dt><dd>${c.growth ?? "—"} days${c.regrowth ? ` · regrows every ${c.regrowth} days` : " · single harvest"}</dd>
-  <dt>Seed</dt><dd>${esc(c.seed || "—")}${c.seed_price ? ` · ${money(c.seed_price)}` : ""}</dd>
+  <dt>Seed</dt><dd>${itemIcon(c.seed)}${esc(c.seed || "—")}${c.seed_price ? ` · ${money(c.seed_price)}` : ""}</dd>
+  <dt>Get at</dt><dd>${c.sources.map(esc).join("<br>")}</dd>
   <dt>Sells</dt><dd>${money(c.sell)}</dd></dl></div>`;
 }
 function catchCard(f){
-  return `<div class="card"><h3>${esc(f.name)} <small>${esc(f.type || "Fish")}${f.rarity ? ` · ${esc(f.rarity)}` : ""}${f.difficulty ? ` · ${esc(f.difficulty)}` : ""}</small></h3>
+  return `<div class="card"><h3>${itemIcon(f.name)}${esc(f.name)} <small>${esc(f.type || "Fish")}${f.rarity ? ` · ${esc(f.rarity)}` : ""}${f.difficulty ? ` · ${esc(f.difficulty)}` : ""}</small></h3>
   <dl class="kv"><dt>Where</dt><dd>${esc(f.location || "—")}</dd><dt>Season</dt><dd>${seasonTags(f.season)}</dd>
   <dt>Time</dt><dd>${esc(f.time || "Any")}</dd><dt>Weather</dt><dd>${esc(f.weather || "Any")}</dd><dt>Sells</dt><dd>${money(f.sell)}</dd></dl></div>`;
 }
 function recipeCard(r){
-  return `<div class="card"><h3>${esc(r.name)} <small>${esc(r.utensil)}${r.buff ? ` · ${esc(r.buff)} buff` : ""}</small></h3>
+  return `<div class="card"><h3>${itemIcon(r.name)}${esc(r.name)} <small>${esc(r.utensil)}${r.buff ? ` · ${esc(r.buff)} buff` : ""}</small></h3>
   ${chipList(r.ingredients)}
   <dl class="kv"><dt>Recipe</dt><dd>${esc(r.recipe_from || "—")}</dd><dt>Restores</dt><dd>${r.health ?? "—"} HP · ${r.energy ?? "—"} energy</dd><dt>Sells</dt><dd>${money(r.sell)}</dd></dl></div>`;
 }
@@ -218,7 +257,7 @@ function offeringCard(o){
   const done = o.items.filter(i => offDone.has(offKey(o,i))).length;
   return `<div class="card"><h3>${esc(o.name)} <small>${esc(o.altar)} altar · ${done}/${o.items.length}</small></h3>
   <div class="prog"><i style="width:${100*done/o.items.length}%"></i></div>
-  ${o.items.filter(i => filt.offering !== "remaining" || !offDone.has(offKey(o,i))).map(i => { const k = offKey(o,i), d = offDone.has(k); return `<label class="off-item ${d ? "done" : ""}"><input type="checkbox" data-off="${esc(k)}" ${d ? "checked" : ""}><span>${esc(i.item)}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.quality ? ` <span class="tag">${esc(i.quality)}</span>` : ""}</span></label>`; }).join("")}
+  ${o.items.filter(i => filt.offering !== "remaining" || !offDone.has(offKey(o,i))).map(i => { const k = offKey(o,i), d = offDone.has(k); return `<label class="off-item ${d ? "done" : ""}"><input type="checkbox" data-off="${esc(k)}" ${d ? "checked" : ""}>${itemIcon(i.item)}<span>${esc(i.item)}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.quality ? ` <span class="tag">${esc(i.quality)}</span>` : ""}</span></label>`; }).join("")}
   ${o.reward ? `<div class="muted" style="font-size:13px;margin-top:6px">Reward: ${esc(o.reward)}</div>` : ""}</div>`;
 }
 document.addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.off; if (!k) return;
@@ -237,21 +276,86 @@ const inSeason = (s, season) => season === "all" || seasonsOf(s).includes(season
 const list = (arr, fn, what) => `<p class="count">${arr.length} ${what}</p>` + (arr.map(fn).join("") || `<div class="empty">Nothing here</div>`);
 
 // ---- views
+const insects = CI.bugs.filter(b => b.type === "Insect");
+const critters = CI.bugs.filter(b => b.type === "Critter");
+
+function catchList(items, filter, label){
+  const available = items.filter(item => inSeason(item.season, filt[filter]));
+  return `<div class="bar">${seasonSeg(filter)}</div>` + list(available, catchCard, label);
+}
+
+function collectibleCard(item){
+  const sources = item.sources.length
+    ? `<dt>From</dt><dd>${item.sources.map(esc).join(", ")}</dd>`
+    : `<dt>Open at</dt><dd>Blacksmith</dd>`;
+  return `<div class="card"><h3>${itemIcon(item.name)}${esc(item.name)}</h3>
+    <dl class="kv">${sources}<dt>Sells</dt><dd>${money(item.sell)}</dd></dl></div>`;
+}
+
+function animalCard(animal){
+  const products = animal.products.map(item => `<div class="product">
+    <button class="chip" data-search="${esc(item.name)}">${itemIcon(item.name)}${esc(item.name)}</button>
+    <span>${money(item.sell)}</span></div>`).join("");
+  return `<div class="card"><h3>${itemIcon(animal.name)}${esc(animal.name)} <small>${esc(animal.housing)}</small></h3>
+    <dl class="kv"><dt>Buy</dt><dd>${money(animal.price)}${animal.quantity === 2 ? " per pair" : ""}</dd>
+    ${animal.days ? `<dt>Matures</dt><dd>${animal.days} days</dd>` : ""}
+    ${animal.interval ? `<dt>Produces</dt><dd>${animal.interval === 1 ? "Daily" : "Every " + animal.interval + " days"}</dd>` : ""}
+    ${animal.tool ? `<dt>Tool</dt><dd>${esc(animal.tool)}</dd>` : ""}</dl>
+    ${products ? `<div class="count">Products · base sell price</div>${products}` : "Rideable mount"}</div>`;
+}
+
+const upgradeList = Object.entries(upgrades).flatMap(([shop, rows]) =>
+  rows.map(row => ({ ...row, shop })));
+
+function upgradeRow(u){
+  const materials = u.materials.map(([name, amount]) =>
+    `<button class="chip" data-search="${esc(name)}">${itemIcon(name)}${amount} × ${esc(name)}</button>`).join("");
+  const detail = u.equipment ? `Town rank ${u.rank}`
+    : u.days ? `${u.days} day${u.days === 1 ? "" : "s"}` : "Instant";
+  return `<div class="upgrade-row">
+    <h3><span>${itemIcon(u.name)}${esc(u.name)}</span> <small>${money(u.price)} · ${detail}</small></h3>
+    ${u.benefit ? `<div class="kv"><span>Unlocks</span><span>${esc(u.benefit)}</span></div>` : ""}
+    <div class="chips">${materials}</div>
+  </div>`;
+}
+
+function upgradeShop(shop, rows){
+  const buildings = rows.filter(row => row.building);
+  const equipment = rows.filter(row => row.equipment);
+  const improvements = rows.filter(row => !row.building && !row.equipment);
+  return `<details class="card upgrade-shop" open>
+    <summary>${esc(shop)}</summary>
+    ${buildings.length ? `<h4>Buildings</h4>${buildings.map(upgradeRow).join("")}` : ""}
+    ${(buildings.length || equipment.length) && improvements.length ? "<h4>Upgrades</h4>" : ""}
+    ${improvements.map(upgradeRow).join("")}
+    ${equipment.length ? `<h4>Develop Equipment</h4>${equipment.map(upgradeRow).join("")}` : ""}
+  </details>`;
+}
+
 const V = {
+  upgrades(){
+    return Object.entries(upgrades).map(([shop, rows]) => upgradeShop(shop, rows)).join("");
+  },
+  artifacts(){ return list(collections.artifacts, collectibleCard, "artifacts · open coffers at the Blacksmith"); },
+  fossils(){ return list(collections.fossils, collectibleCard, "fossils · process nodes at the Laboratory"); },
+  gems(){ return list(collections.gems, collectibleCard, "gems and geodes · open geodes at the Blacksmith"); },
+  animals(){ return list(collections.animals, animalCard, "animals"); },
   today(){
     const s = state.season, day = +state.day;
     const bdays = CI.villagers.map(v => { const [ss, dd] = [seasonsOf(v.birthday)[0], +(v.birthday.match(/\d+/)||[0])[0]];
       let diff = (SEASONS.indexOf(ss) - SEASONS.indexOf(s)) * 28 + (dd - day); if (diff < 0) diff += 112; return {v, diff}; })
       .filter(x => x.diff <= 7).sort((a,b) => a.diff - b.diff);
     const crops = CI.crops.filter(c => seasonsOf(c.season).includes(s) && c.growth && c.growth <= 28 - day + 1);
-    const fish = CI.fish.filter(f => seasonsOf(f.season).includes(s)), bugs = CI.bugs.filter(b => seasonsOf(b.season).includes(s));
+    const catches = (items, label) => {
+      const names = items.filter(item => inSeason(item.season, s)).map(item => item.name);
+      return `<div><h2>${label} in ${s} (${names.length})</h2><div class="card">${chipList(names)}</div></div>`;
+    };
     const days = Array.from({length:28}, (_,i) => `<option ${i+1===day?"selected":""}>${i+1}</option>`).join("");
     return `<div class="bar">${segment("season", SEASONS.map(x => [x,x]), s)}<div class="date"><button class="action" data-step="-1" aria-label="Previous day">←</button><label>Day <select id="day">${days}</select></label><button class="action" data-step="1" aria-label="Next day">→</button></div></div>
-    <h2>Birthdays, next 7 days</h2>${bdays.map(({v,diff}) => `<div class="card"><h3>${esc(v.name)} <small>${diff === 0 ? "🎂 today!" : diff === 1 ? "tomorrow" : `in ${diff} days`} · ${esc(v.birthday)}</small></h3><div class="muted" style="font-size:13px">Loves</div>${chipList(v.loves, "love")}${v.ownLikes.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${chipList(v.ownLikes)}` : ""}${v.ownHates.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Hates</div>${chipList(v.ownHates, "hate")}` : ""}</div>`).join("") || `<div class="empty">No birthdays this week</div>`}
+    <h2>Birthdays, next 7 days</h2>${bdays.map(({v,diff}) => `<div class="card"><h3>${portrait(v.name)}${esc(v.name)} <small>${diff === 0 ? "🎂 today!" : diff === 1 ? "tomorrow" : `in ${diff} days`} · ${esc(v.birthday)}</small></h3><div class="muted" style="font-size:13px">Loves</div>${chipList(v.loves, "love")}${v.ownLikes.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${chipList(v.ownLikes)}` : ""}${v.ownHates.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Hates</div>${chipList(v.ownHates, "hate")}` : ""}</div>`).join("") || `<div class="empty">No birthdays this week</div>`}
     <h2>Crops you can still harvest this ${s} (${crops.length})</h2>
     <div class="card">${chipList(crops.sort((a,b) => (b.sell||0)-(a.sell||0)).map(c => c.name))}<div class="muted" style="font-size:12.5px;margin-top:6px">Growth fits in the days left, most valuable first. Tap for details.</div></div>
-    <div class="today-grid"><div><h2>Fish in ${s} (${fish.length})</h2><div class="card">${chipList(fish.map(f => f.name))}</div></div>
-    <div><h2>Bugs & critters in ${s} (${bugs.length})</h2><div class="card">${chipList(bugs.map(b => b.name))}</div></div></div>`;
+    <div class="today-grid">${catches(CI.fish, "Fish")}${catches(insects, "Insects")}${catches(critters, "Critters")}</div>`;
   },
   villagers(){
     let v = CI.villagers; if (filt.villRom === "yes") v = v.filter(x => x.romance);
@@ -263,11 +367,9 @@ const V = {
     c = [...c].sort(sorts[filt.cropSort]);
     return `<div class="bar">${seasonSeg("cropSeason")}${segment("cropSort", [["name","A–Z"],["sell","Price"],["growth","Fastest"]], filt.cropSort)}</div>` + list(c, cropCard, "crops");
   },
-  fish(){ return `<div class="bar">${seasonSeg("fishSeason")}</div>` + list(CI.fish.filter(x => inSeason(x.season, filt.fishSeason)), catchCard, "fish"); },
-  bugs(){
-    const b = CI.bugs.filter(x => inSeason(x.season, filt.bugSeason) && (filt.bugType === "all" || x.type === filt.bugType));
-    return `<div class="bar">${seasonSeg("bugSeason")}${segment("bugType", [["all","All"],["Insect","Insects"],["Critter","Critters"]], filt.bugType)}</div>` + list(b, catchCard, "bugs & critters");
-  },
+  fish(){ return catchList(CI.fish, "fishSeason", "fish"); },
+  insects(){ return catchList(insects, "insectSeason", "insects"); },
+  critters(){ return catchList(critters, "critterSeason", "critters"); },
   offerings(){
     const altars = [...new Set(CI.offerings.map(o => o.altar))];
     const total = CI.offerings.reduce((n,o) => n + o.items.length, 0);
@@ -292,7 +394,7 @@ const V = {
     <p class="count">${intro}</p>
     <h2>Everyone ${verb} these, no exceptions (${clean.length})</h2><div class="card">${chipList(clean.map(x => x.i), cls)}</div>
     <h2>Everyone ${verb} these, except… (${rest.length}, fewest exceptions first)</h2>
-    ${rest.map(x => `<div class="card"><h3>${esc(x.i)} <small>${x.n} exception${x.n > 1 ? "s" : ""}</small></h3>${exHTML(x.i)}</div>`).join("")}`;
+    ${rest.map(x => `<div class="card"><h3>${itemIcon(x.i)}${esc(x.i)} <small>${x.n} exception${x.n > 1 ? "s" : ""}</small></h3>${exHTML(x.i)}</div>`).join("")}`;
   },
 };
 
@@ -300,21 +402,38 @@ function searchView(q){
   const n = norm(q), hit = s => norm(s).includes(n);
   const exact = itemIndex.get(n);
   const vill = CI.villagers.filter(v => hit(v.name) || hit(v.occupation));
-  const crops = CI.crops.filter(c => hit(c.name) || hit(c.seed)), fish = CI.fish.filter(f => hit(f.name) || hit(f.location));
-  const bugs = CI.bugs.filter(b => hit(b.name) || hit(b.location)), recs = CI.recipes.filter(r => hit(r.name));
+  const crops = CI.crops.filter(c => hit(c.name) || hit(c.seed) || c.sources.some(hit)), fish = CI.fish.filter(f => hit(f.name) || hit(f.location));
+  const recs = CI.recipes.filter(r => hit(r.name));
   const items = [...itemIndex.values()].filter(i => hit(i.name) && norm(i.name) !== n).slice(0, 30);
   let out = "";
   if (exact) { const u = UNI.get(exact.name), r = REACT.get(exact.name) || {};
     const who = k => Object.keys(r).filter(n => r[n] === k).map(esc).join(", ") || "—";
-    out += `<div class="card"><h3>${esc(exact.name)} <small>as a gift & ingredient</small></h3>` +
+    out += `<div class="card"><h3>${itemIcon(exact.name)}${esc(exact.name)} <small>as a gift & ingredient</small></h3>` +
       (u ? `<div><span class="tag uni-${u}">Universally ${u}d</span> ${exCount(exact.name) ? "except:" : "by everyone, no exceptions"}</div>${exHTML(exact.name)}`
          : `<dl class="kv"><dt class="heart">Loved by</dt><dd>${who("love")}</dd><dt>Liked by</dt><dd>${who("like")}</dd><dt>Disliked by</dt><dd>${who("dislike")}</dd><dt style="color:var(--hate)">Hated by</dt><dd>${who("hate")}</dd></dl>`) +
       `<dl class="kv">${exact.offer.length ? `<dt>Offering</dt><dd>${exact.offer.map(esc).join("<br>")}</dd>` : ""}${exact.recipe.length ? `<dt>Used in</dt><dd>${exact.recipe.map(esc).join(", ")}</dd>` : ""}</dl></div>`; }
   if (vill.length) out += `<h2>Villagers</h2>` + vill.map(v => villagerCard(v)).join("");
   if (crops.length) out += `<h2>Crops</h2>` + crops.map(cropCard).join("");
   if (fish.length) out += `<h2>Fish</h2>` + fish.map(catchCard).join("");
-  if (bugs.length) out += `<h2>Bugs & critters</h2>` + bugs.map(catchCard).join("");
+  for (const [label, items] of [["Insects", insects], ["Critters", critters]]) {
+    const matches = items.filter(b => hit(b.name) || hit(b.location));
+    if (matches.length) out += `<h2>${label}</h2>` + matches.map(catchCard).join("");
+  }
+  for (const [key, label] of TABS) {
+    if (!Object.hasOwn(collections, key)) continue;
+    const matches = collections[key].filter(item => hit(item.name) ||
+      item.sources?.some(hit) || item.products?.some(product => hit(product.name)));
+    if (matches.length) out += `<h2>${label}</h2>` + matches.map(key === "animals" ? animalCard : collectibleCard).join("");
+  }
   if (recs.length) out += `<h2>Recipes</h2>` + recs.map(recipeCard).join("");
+  const matches = upgradeList.filter(u => hit(u.name) || hit(u.shop) ||
+    u.materials.some(([name]) => hit(name)));
+  if (matches.length) {
+    out += "<h2>Upgrades</h2>";
+    for (const shop of new Set(matches.map(u => u.shop))) {
+      out += upgradeShop(shop, matches.filter(u => u.shop === shop));
+    }
+  }
   if (items.length) out += `<h2>Gifts & ingredients matching “${esc(q)}”</h2><div class="card">${chipList(items.map(i => i.name))}</div>`;
   return out || `<div class="empty">Nothing found for “${esc(q)}”</div>`;
 }
@@ -324,10 +443,10 @@ function render(){
   if (!state.q && location.hash.slice(1) !== state.tab) history.replaceState(null, "", "#" + state.tab);
   const back = trail.at(-1);
   $("#main").innerHTML = (back ? `<div class="bar"><button class="action" data-back>← Back to ${esc(back.q || TABS.find(([key]) => key === state.tab)[1])}</button></div>` : "") + (state.q ? searchView(state.q) : V[state.tab]()) +
-    `<footer>Data from the <a href="https://coralisland.fandom.com/">Coral Island Wiki</a> (CC BY-SA), ${esc(CI.meta.built)}. Fan-made, not affiliated with the game.</footer>`;
+    `<footer>Data from the <a href="https://coralisland.fandom.com/">Coral Island Wiki</a> (CC BY-SA), ${esc(CI.meta.built)}. Journal and ranch data and game artwork © Stairway Games, sourced from <a href="https://github.com/koenigderluegner/coral-island-guide">Coral Island Guide</a>. Fan-made, not affiliated with the game.</footer>`;
   const d = $("#day"); if (d) d.onchange = () => { state.day = +d.value; store.set("day", state.day); render(); };
 }
-const fromHash = () => { const h = decodeURIComponent(location.hash.slice(1)); if (Object.hasOwn(V,h)) { clearTimeout(qTimer); trail.length = 0; $("#q").value = ""; state.tab = h; state.q = ""; } };
+const fromHash = () => { const h = tabKey(decodeURIComponent(location.hash.slice(1))); if (Object.hasOwn(V,h)) { clearTimeout(qTimer); trail.length = 0; $("#q").value = ""; state.tab = h; state.q = ""; } };
 fromHash(); window.addEventListener("hashchange", () => { fromHash(); render(); });
 if (!V[state.tab]) state.tab = "today";
 render();
