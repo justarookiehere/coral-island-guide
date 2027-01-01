@@ -86,6 +86,10 @@ const money = n => n == null ? "—" : `${n.toLocaleString()} 🪙`;
 const norm = s => (s||"").toLowerCase().replace(/[^a-z0-9 ]/g, "");
 
 // ---- reverse index: item -> who loves / likes, offerings, recipes
+const likeCount = new Map();
+CI.villagers.forEach(v => v.likes.forEach(i => likeCount.set(i, (likeCount.get(i) || 0) + 1)));
+const UNIVERSAL = n => (likeCount.get(n) || 0) >= CI.villagers.length * 0.5;
+CI.villagers.forEach(v => { v.ownLikes = v.likes.filter(i => !UNIVERSAL(i)); v.uniLikes = v.likes.filter(UNIVERSAL); });
 const itemIndex = new Map();
 const addIdx = (item, kind, what) => { const k = norm(item); if (!itemIndex.has(k)) itemIndex.set(k, {name:item, love:[], like:[], offer:[], recipe:[]}); itemIndex.get(k)[kind].push(what); };
 CI.villagers.forEach(v => { v.loves.forEach(i => addIdx(i, "love", v.name)); v.likes.forEach(i => addIdx(i, "like", v.name)); });
@@ -118,7 +122,8 @@ function villagerCard(v, full=true){
   return `<div class="card"><h3>${esc(v.name)} ${v.romance ? '<span class="heart" title="Marriage candidate">♥</span>' : ""}<small>${esc(v.occupation || v.type)}</small></h3>
   <dl class="kv"><dt>Birthday</dt><dd>${seasonTags(v.birthday)} ${esc((v.birthday.match(/\d+/)||[""])[0])}</dd>${v.home ? `<dt>Lives</dt><dd>${esc(v.home)}</dd>` : ""}</dl>
   <div class="muted" style="font-size:13px;margin-top:6px">Loves</div>${chipList(v.loves, "love")}
-  ${full && v.likes.length ? `<details data-likes="${esc(v.name)}"><summary>Likes (${v.likes.length})</summary></details>` : ""}</div>`;
+  <div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${v.ownLikes.length ? chipList(v.ownLikes) : `<div class="muted" style="font-size:13px">Just the universal likes: most crops, dishes and drinks everyone likes</div>`}
+  ${full && v.uniLikes.length ? `<details data-likes="${esc(v.name)}"><summary>Also likes ${v.uniLikes.length} universal gifts</summary></details>` : ""}</div>`;
 }
 function cropCard(c){
   return `<div class="card"><h3>${esc(c.name)} <small>${esc(c.type)}${c.rank ? ` · rank ${esc(c.rank)}` : ""}</small></h3>
@@ -146,7 +151,7 @@ function offeringCard(o){
   ${o.reward ? `<div class="muted" style="font-size:13px;margin-top:6px">Reward: ${esc(o.reward)}</div>` : ""}</div>`;
 }
 document.addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.likes || !d.open || d.dataset.filled) return;
-  const v = CI.villagers.find(x => x.name === d.dataset.likes); if (v) { d.insertAdjacentHTML("beforeend", chipList(v.likes)); d.dataset.filled = "1"; } }, true);
+  const v = CI.villagers.find(x => x.name === d.dataset.likes); if (v) { d.insertAdjacentHTML("beforeend", chipList(v.uniLikes)); d.dataset.filled = "1"; } }, true);
 document.addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.off; if (!k) return;
   e.target.checked ? offDone.add(k) : offDone.delete(k); store.set("offerings", [...offDone]); render(); });
 
@@ -164,7 +169,7 @@ const V = {
     const fish = CI.fish.filter(f => seasonsOf(f.season).includes(s)), bugs = CI.bugs.filter(b => seasonsOf(b.season).includes(s));
     const days = Array.from({length:28}, (_,i) => `<option ${i+1===day?"selected":""}>${i+1}</option>`).join("");
     return `<div class="bar">${segment("season", SEASONS.map(x => [x,x]), s)}<label>Day <select id="day">${days}</select></label></div>
-    <h2>Birthdays, next 7 days</h2>${bdays.map(({v,diff}) => `<div class="card"><h3>${esc(v.name)} <small>${diff === 0 ? "🎂 today!" : diff === 1 ? "tomorrow" : `in ${diff} days`} · ${esc(v.birthday)}</small></h3><div class="muted" style="font-size:13px">Loves</div>${chipList(v.loves, "love")}</div>`).join("") || `<div class="empty">No birthdays this week</div>`}
+    <h2>Birthdays, next 7 days</h2>${bdays.map(({v,diff}) => `<div class="card"><h3>${esc(v.name)} <small>${diff === 0 ? "🎂 today!" : diff === 1 ? "tomorrow" : `in ${diff} days`} · ${esc(v.birthday)}</small></h3><div class="muted" style="font-size:13px">Loves</div>${chipList(v.loves, "love")}${v.ownLikes.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${chipList(v.ownLikes)}` : ""}</div>`).join("") || `<div class="empty">No birthdays this week</div>`}
     <h2>Crops you can still harvest this ${s} (${crops.length})</h2>
     <div class="card">${chipList(crops.sort((a,b) => (b.sell||0)-(a.sell||0)).map(c => c.name))}<div class="muted" style="font-size:12.5px;margin-top:6px">Growth fits in the days left, most valuable first. Tap for details.</div></div>
     <div class="today-grid"><div><h2>Fish in ${s} (${fish.length})</h2><div class="card">${chipList(fish.map(f => f.name))}</div></div>
@@ -203,7 +208,7 @@ function searchView(q){
   const items = [...itemIndex.values()].filter(i => hit(i.name) && norm(i.name) !== n).slice(0, 30);
   let out = "";
   if (exact) out += `<div class="card"><h3>${esc(exact.name)} <small>as a gift & ingredient</small></h3><dl class="kv">
-    <dt class="heart">Loved by</dt><dd>${exact.love.map(esc).join(", ") || "—"}</dd><dt>Liked by</dt><dd>${exact.like.map(esc).join(", ") || "—"}</dd>
+    <dt class="heart">Loved by</dt><dd>${exact.love.map(esc).join(", ") || "—"}</dd><dt>Liked by</dt><dd>${UNIVERSAL(exact.name) ? `almost everyone (universal like, ${exact.like.length} villagers)` : exact.like.map(esc).join(", ") || "—"}</dd>
     ${exact.offer.length ? `<dt>Offering</dt><dd>${exact.offer.map(esc).join("<br>")}</dd>` : ""}${exact.recipe.length ? `<dt>Used in</dt><dd>${exact.recipe.map(esc).join(", ")}</dd>` : ""}</dl></div>`;
   if (vill.length) out += `<h2>Villagers</h2>` + vill.map(v => villagerCard(v)).join("");
   if (crops.length) out += `<h2>Crops</h2>` + crops.map(cropCard).join("");
