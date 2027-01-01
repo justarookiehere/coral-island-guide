@@ -68,11 +68,26 @@ footer{font-size:12px;color:var(--muted);text-align:center;margin-top:24px}
 footer a{color:inherit}
 .today-grid{display:grid;gap:8px}
 @media (min-width:700px){.today-grid{grid-template-columns:1fr 1fr}}
+.top,nav{max-width:872px;margin:auto}
+nav{display:grid;grid-template-columns:repeat(8,auto)}
+nav button,.seg button,select,.chip{min-height:38px}
+.chip{font-size:14px;padding:5px 11px}
+.seg{max-width:100%}
+.seg button{min-width:0;padding:6px 8px}
+.action{font:inherit;background:var(--acc-soft);color:var(--acc);border:0;border-radius:9px;min-height:40px;padding:6px 12px;cursor:pointer}
+.date{display:flex;align-items:center;gap:8px}
+@media(max-width:760px){
+ nav{grid-template-columns:repeat(4,1fr)}
+ nav button{padding:4px 2px;font-size:13px}
+ .bar .seg{flex:1 1 auto}
+ .seg button{flex:auto}
+}
+@media(max-width:420px){h1{font-size:14px}nav button{font-size:12px}}
 </style>
 </head>
 <body>
 <header>
-  <div class="top"><h1>🪸 Coral Island</h1><input id="q" type="search" placeholder="Search anything… (item, villager, fish)" autocomplete="off"></div>
+  <div class="top"><h1>🪸 Coral Island</h1><input id="q" type="search" aria-label="Search guide" placeholder="Search the guide" autocomplete="off"></div>
   <nav id="tabs" role="tablist"></nav>
 </header>
 <main id="main"></main>
@@ -138,12 +153,34 @@ function renderTabs(){
   $("#tabs").innerHTML = TABS.map(([k,l]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab===k && !state.q}">${l}</button>`).join("");
 }
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
-  state.tab = b.dataset.tab; store.set("tab", state.tab); state.q = ""; $("#q").value = ""; render(); window.scrollTo(0,0); });
-let qTimer; $("#q").addEventListener("input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); render(); }, 120); });
+  state.tab = b.dataset.tab; store.set("tab", state.tab); clearTimeout(qTimer); trail.length = 0; state.q = ""; $("#q").value = ""; render(); window.scrollTo(0,0); });
+const trail = [];
+let qTimer; $("#q").addEventListener("input", e => { trail.length = 0; clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); render(); }, 120); });
 document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (!g) return;
-  state.tab = g.dataset.goto; store.set("tab", state.tab); state.q = ""; $("#q").value = ""; render(); window.scrollTo(0,0); });
+  state.tab = g.dataset.goto; store.set("tab", state.tab); clearTimeout(qTimer); trail.length = 0; state.q = ""; $("#q").value = ""; render(); window.scrollTo(0,0); });
 document.addEventListener("click", e => { const c = e.target.closest("[data-search]"); if (!c) return;
+  clearTimeout(qTimer);
+  trail.push({q:state.q, top:window.scrollY});
   state.q = c.dataset.search; $("#q").value = state.q; render(); window.scrollTo(0,0); });
+
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-back]")) {
+    const previous = trail.pop();
+    $("#q").value = state.q = previous.q;
+    render();
+    window.scrollTo(0, previous.top);
+  }
+  const step = e.target.closest("[data-step]");
+  if (step) {
+    const date = (SEASONS.indexOf(state.season)*28 + state.day - 1 + Number(step.dataset.step) + 112) % 112;
+    state.season = SEASONS[Math.floor(date/28)];
+    state.day = date%28 + 1;
+    store.set("season", state.season);
+    store.set("day", state.day);
+    render();
+    $('[data-step="'+step.dataset.step+'"]').focus();
+  }
+});
 
 const segment = (key, opts, cur) => `<div class="seg" data-seg="${key}">${opts.map(([v,l]) => `<button data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join("")}</div>`;
 document.addEventListener("click", e => { const b = e.target.closest(".seg button"); if (!b) return;
@@ -181,11 +218,20 @@ function offeringCard(o){
   const done = o.items.filter(i => offDone.has(offKey(o,i))).length;
   return `<div class="card"><h3>${esc(o.name)} <small>${esc(o.altar)} altar · ${done}/${o.items.length}</small></h3>
   <div class="prog"><i style="width:${100*done/o.items.length}%"></i></div>
-  ${o.items.map(i => { const k = offKey(o,i), d = offDone.has(k); return `<label class="off-item ${d ? "done" : ""}"><input type="checkbox" data-off="${esc(k)}" ${d ? "checked" : ""}><span>${esc(i.item)}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.quality ? ` <span class="tag">${esc(i.quality)}</span>` : ""}</span></label>`; }).join("")}
+  ${o.items.filter(i => filt.offering !== "remaining" || !offDone.has(offKey(o,i))).map(i => { const k = offKey(o,i), d = offDone.has(k); return `<label class="off-item ${d ? "done" : ""}"><input type="checkbox" data-off="${esc(k)}" ${d ? "checked" : ""}><span>${esc(i.item)}${i.qty > 1 ? ` ×${i.qty}` : ""}${i.quality ? ` <span class="tag">${esc(i.quality)}</span>` : ""}</span></label>`; }).join("")}
   ${o.reward ? `<div class="muted" style="font-size:13px;margin-top:6px">Reward: ${esc(o.reward)}</div>` : ""}</div>`;
 }
 document.addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.off; if (!k) return;
-  e.target.checked ? offDone.add(k) : offDone.delete(k); store.set("offerings", [...offDone]); render(); });
+  e.target.checked ? offDone.add(k) : offDone.delete(k); store.set("offerings", [...offDone]);
+  const top = e.target.getBoundingClientRect().top;
+  const index = [...document.querySelectorAll("[data-off]")].indexOf(e.target);
+  render();
+  const boxes = document.querySelectorAll("[data-off]");
+  const next = boxes[Math.min(index, boxes.length-1)];
+  if (next) {
+    next.focus({preventScroll:true});
+    window.scrollBy(0, next.getBoundingClientRect().top - top);
+  } });
 
 const inSeason = (s, season) => season === "all" || seasonsOf(s).includes(season);
 const list = (arr, fn, what) => `<p class="count">${arr.length} ${what}</p>` + (arr.map(fn).join("") || `<div class="empty">Nothing here</div>`);
@@ -200,7 +246,7 @@ const V = {
     const crops = CI.crops.filter(c => seasonsOf(c.season).includes(s) && c.growth && c.growth <= 28 - day + 1);
     const fish = CI.fish.filter(f => seasonsOf(f.season).includes(s)), bugs = CI.bugs.filter(b => seasonsOf(b.season).includes(s));
     const days = Array.from({length:28}, (_,i) => `<option ${i+1===day?"selected":""}>${i+1}</option>`).join("");
-    return `<div class="bar">${segment("season", SEASONS.map(x => [x,x]), s)}<label>Day <select id="day">${days}</select></label></div>
+    return `<div class="bar">${segment("season", SEASONS.map(x => [x,x]), s)}<div class="date"><button class="action" data-step="-1" aria-label="Previous day">←</button><label>Day <select id="day">${days}</select></label><button class="action" data-step="1" aria-label="Next day">→</button></div></div>
     <h2>Birthdays, next 7 days</h2>${bdays.map(({v,diff}) => `<div class="card"><h3>${esc(v.name)} <small>${diff === 0 ? "🎂 today!" : diff === 1 ? "tomorrow" : `in ${diff} days`} · ${esc(v.birthday)}</small></h3><div class="muted" style="font-size:13px">Loves</div>${chipList(v.loves, "love")}${v.ownLikes.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${chipList(v.ownLikes)}` : ""}${v.ownHates.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Hates</div>${chipList(v.ownHates, "hate")}` : ""}</div>`).join("") || `<div class="empty">No birthdays this week</div>`}
     <h2>Crops you can still harvest this ${s} (${crops.length})</h2>
     <div class="card">${chipList(crops.sort((a,b) => (b.sell||0)-(a.sell||0)).map(c => c.name))}<div class="muted" style="font-size:12.5px;margin-top:6px">Growth fits in the days left, most valuable first. Tap for details.</div></div>
@@ -225,8 +271,12 @@ const V = {
   offerings(){
     const altars = [...new Set(CI.offerings.map(o => o.altar))];
     const total = CI.offerings.reduce((n,o) => n + o.items.length, 0);
-    return `<p class="count">${offDone.size} of ${total} items offered · ticks are saved on this device</p>` +
-      altars.map(a => `<h2>${esc(a)} altar</h2>` + CI.offerings.filter(o => o.altar === a).map(offeringCard).join("")).join("");
+    const remaining = filt.offering === "remaining";
+    const visible = CI.offerings.filter(o => !remaining || o.items.some(i => !offDone.has(offKey(o,i))));
+    return `<div class="bar">${segment("offering",[["all","All offerings"],["remaining","Still needed"]],filt.offering || "all")}</div>
+      <div class="prog"><i style="width:${100*offDone.size/total}%"></i></div>
+      <p class="count">${offDone.size} of ${total} items offered · ticks are saved on this device</p>` +
+      altars.filter(a => visible.some(o => o.altar === a)).map(a => `<h2>${esc(a)} altar</h2>` + visible.filter(o => o.altar === a).map(offeringCard).join("")).join("") || `<div class="empty">All offerings complete!</div>`;
   },
   recipes(){ return list(CI.recipes, recipeCard, "recipes"); },
   gifts(){
@@ -272,11 +322,12 @@ function searchView(q){
 function render(){
   renderTabs();
   if (!state.q && location.hash.slice(1) !== state.tab) history.replaceState(null, "", "#" + state.tab);
-  $("#main").innerHTML = (state.q ? searchView(state.q) : V[state.tab]()) +
+  const back = trail.at(-1);
+  $("#main").innerHTML = (back ? `<div class="bar"><button class="action" data-back>← Back to ${esc(back.q || TABS.find(([key]) => key === state.tab)[1])}</button></div>` : "") + (state.q ? searchView(state.q) : V[state.tab]()) +
     `<footer>Data from the <a href="https://coralisland.fandom.com/">Coral Island Wiki</a> (CC BY-SA), ${esc(CI.meta.built)}. Fan-made, not affiliated with the game.</footer>`;
   const d = $("#day"); if (d) d.onchange = () => { state.day = +d.value; store.set("day", state.day); render(); };
 }
-const fromHash = () => { const h = decodeURIComponent(location.hash.slice(1)); if (V[h]) { state.tab = h; state.q = ""; } };
+const fromHash = () => { const h = decodeURIComponent(location.hash.slice(1)); if (Object.hasOwn(V,h)) { clearTimeout(qTimer); trail.length = 0; $("#q").value = ""; state.tab = h; state.q = ""; } };
 fromHash(); window.addEventListener("hashchange", () => { fromHash(); render(); });
 if (!V[state.tab]) state.tab = "today";
 render();
