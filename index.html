@@ -9,9 +9,9 @@
 <title>Coral Island guide</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪸</text></svg>">
 <style>
-:root{--bg:#f6f7f5;--card:#fff;--ink:#1c2321;--muted:#5d6b67;--line:#e1e6e3;--acc:#0f766e;--acc-soft:#d7efe9;--warn:#b45309;--love:#be185d;--chip:#eef2f0;
+:root{--bg:#f6f7f5;--card:#fff;--ink:#1c2321;--muted:#5d6b67;--line:#e1e6e3;--acc:#0f766e;--acc-soft:#d7efe9;--warn:#b45309;--hate:#b91c1c;--love:#be185d;--chip:#eef2f0;
  --spring:#16a34a;--summer:#d97706;--fall:#c2410c;--winter:#2563eb}
-@media (prefers-color-scheme:dark){:root{--bg:#111615;--card:#1a2120;--ink:#e6ecea;--muted:#9aa8a4;--line:#2a3432;--acc:#2dd4bf;--acc-soft:#173a35;--warn:#fbbf24;--love:#f472b6;--chip:#243030;
+@media (prefers-color-scheme:dark){:root{--bg:#111615;--card:#1a2120;--ink:#e6ecea;--muted:#9aa8a4;--line:#2a3432;--acc:#2dd4bf;--acc-soft:#173a35;--warn:#fbbf24;--hate:#f87171;--love:#f472b6;--chip:#243030;
  --spring:#4ade80;--summer:#fbbf24;--fall:#fb923c;--winter:#60a5fa}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
@@ -40,6 +40,8 @@ select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background
 .kv dt{color:var(--muted)}.kv dd{margin:0}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 .chip{font-size:12.5px;background:var(--chip);border-radius:999px;padding:2px 9px;cursor:pointer;border:0;color:var(--ink);font-family:inherit}
+.chip.hate{background:transparent;color:var(--hate);box-shadow:inset 0 0 0 1.5px var(--hate)}
+.chip.hate::before{content:"✕ ";font-size:11px}
 .chip.love{background:color-mix(in srgb,var(--love) 16%,transparent);color:var(--love)}
 .tag{font-size:12px;border-radius:6px;padding:1px 7px;background:var(--chip);color:var(--muted)}
 .s-spring{color:var(--spring)}.s-summer{color:var(--summer)}.s-fall{color:var(--fall)}.s-winter{color:var(--winter)}
@@ -90,9 +92,14 @@ const likeCount = new Map();
 CI.villagers.forEach(v => v.likes.forEach(i => likeCount.set(i, (likeCount.get(i) || 0) + 1)));
 const UNIVERSAL = n => (likeCount.get(n) || 0) >= CI.villagers.length * 0.5;
 CI.villagers.forEach(v => { v.ownLikes = v.likes.filter(i => !UNIVERSAL(i)); v.uniLikes = v.likes.filter(UNIVERSAL); });
+const hateCount = new Map();
+CI.villagers.forEach(v => (v.hates || []).forEach(i => hateCount.set(i, (hateCount.get(i) || 0) + 1)));
+const UNIHATE = n => (hateCount.get(n) || 0) >= CI.villagers.length * 0.5;
+CI.villagers.forEach(v => { v.ownHates = (v.hates || []).filter(i => !UNIHATE(i)); });
 const itemIndex = new Map();
-const addIdx = (item, kind, what) => { const k = norm(item); if (!itemIndex.has(k)) itemIndex.set(k, {name:item, love:[], like:[], offer:[], recipe:[]}); itemIndex.get(k)[kind].push(what); };
+const addIdx = (item, kind, what) => { const k = norm(item); if (!itemIndex.has(k)) itemIndex.set(k, {name:item, love:[], like:[], hate:[], offer:[], recipe:[]}); itemIndex.get(k)[kind].push(what); };
 CI.villagers.forEach(v => { v.loves.forEach(i => addIdx(i, "love", v.name)); v.likes.forEach(i => addIdx(i, "like", v.name)); });
+CI.villagers.forEach(v => v.ownHates.forEach(i => addIdx(i, "hate", v.name)));
 CI.offerings.forEach(o => o.items.forEach(i => addIdx(i.item, "offer", `${o.altar} altar · ${o.name}`)));
 CI.recipes.forEach(r => { r.ingredients = r.ingredients.map(i => i.split("//").join(" or ")); r.ingredients.forEach(i => i.split(" or ").forEach(x => addIdx(x, "recipe", r.name))); });
 
@@ -123,7 +130,8 @@ function villagerCard(v, full=true){
   <dl class="kv"><dt>Birthday</dt><dd>${seasonTags(v.birthday)} ${esc((v.birthday.match(/\d+/)||[""])[0])}</dd>${v.home ? `<dt>Lives</dt><dd>${esc(v.home)}</dd>` : ""}</dl>
   <div class="muted" style="font-size:13px;margin-top:6px">Loves</div>${chipList(v.loves, "love")}
   <div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${v.ownLikes.length ? chipList(v.ownLikes) : `<div class="muted" style="font-size:13px">Just the universal likes: most crops, dishes and drinks everyone likes</div>`}
-  ${full && v.uniLikes.length ? `<details data-likes="${esc(v.name)}"><summary>Also likes ${v.uniLikes.length} universal gifts</summary></details>` : ""}</div>`;
+  ${full && v.uniLikes.length ? `<details data-likes="${esc(v.name)}"><summary>Also likes ${v.uniLikes.length} universal gifts</summary></details>` : ""}
+  ${v.ownHates.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Hates <span style="font-size:12px">(besides universal hates like trash)</span></div>${chipList(v.ownHates, "hate")}` : ""}</div>`;
 }
 function cropCard(c){
   return `<div class="card"><h3>${esc(c.name)} <small>${esc(c.type)}${c.rank ? ` · rank ${esc(c.rank)}` : ""}</small></h3>
@@ -169,7 +177,7 @@ const V = {
     const fish = CI.fish.filter(f => seasonsOf(f.season).includes(s)), bugs = CI.bugs.filter(b => seasonsOf(b.season).includes(s));
     const days = Array.from({length:28}, (_,i) => `<option ${i+1===day?"selected":""}>${i+1}</option>`).join("");
     return `<div class="bar">${segment("season", SEASONS.map(x => [x,x]), s)}<label>Day <select id="day">${days}</select></label></div>
-    <h2>Birthdays, next 7 days</h2>${bdays.map(({v,diff}) => `<div class="card"><h3>${esc(v.name)} <small>${diff === 0 ? "🎂 today!" : diff === 1 ? "tomorrow" : `in ${diff} days`} · ${esc(v.birthday)}</small></h3><div class="muted" style="font-size:13px">Loves</div>${chipList(v.loves, "love")}${v.ownLikes.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${chipList(v.ownLikes)}` : ""}</div>`).join("") || `<div class="empty">No birthdays this week</div>`}
+    <h2>Birthdays, next 7 days</h2>${bdays.map(({v,diff}) => `<div class="card"><h3>${esc(v.name)} <small>${diff === 0 ? "🎂 today!" : diff === 1 ? "tomorrow" : `in ${diff} days`} · ${esc(v.birthday)}</small></h3><div class="muted" style="font-size:13px">Loves</div>${chipList(v.loves, "love")}${v.ownLikes.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Likes</div>${chipList(v.ownLikes)}` : ""}${v.ownHates.length ? `<div class="muted" style="font-size:13px;margin-top:6px">Hates</div>${chipList(v.ownHates, "hate")}` : ""}</div>`).join("") || `<div class="empty">No birthdays this week</div>`}
     <h2>Crops you can still harvest this ${s} (${crops.length})</h2>
     <div class="card">${chipList(crops.sort((a,b) => (b.sell||0)-(a.sell||0)).map(c => c.name))}<div class="muted" style="font-size:12.5px;margin-top:6px">Growth fits in the days left, most valuable first. Tap for details.</div></div>
     <div class="today-grid"><div><h2>Fish in ${s} (${fish.length})</h2><div class="card">${chipList(fish.map(f => f.name))}</div></div>
@@ -209,6 +217,7 @@ function searchView(q){
   let out = "";
   if (exact) out += `<div class="card"><h3>${esc(exact.name)} <small>as a gift & ingredient</small></h3><dl class="kv">
     <dt class="heart">Loved by</dt><dd>${exact.love.map(esc).join(", ") || "—"}</dd><dt>Liked by</dt><dd>${UNIVERSAL(exact.name) ? `almost everyone (universal like, ${exact.like.length} villagers)` : exact.like.map(esc).join(", ") || "—"}</dd>
+    <dt style="color:var(--hate)">Hated by</dt><dd>${UNIHATE(exact.name) ? "almost everyone (universal hate)" : exact.hate.map(esc).join(", ") || "—"}</dd>
     ${exact.offer.length ? `<dt>Offering</dt><dd>${exact.offer.map(esc).join("<br>")}</dd>` : ""}${exact.recipe.length ? `<dt>Used in</dt><dd>${exact.recipe.map(esc).join(", ")}</dd>` : ""}</dl></div>`;
   if (vill.length) out += `<h2>Villagers</h2>` + vill.map(v => villagerCard(v)).join("");
   if (crops.length) out += `<h2>Crops</h2>` + crops.map(cropCard).join("");
