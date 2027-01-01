@@ -14,4 +14,7 @@ d["meta"] = {"source": "Coral Island Wiki (coralisland.fandom.com), CC BY-SA", "
 open(sys.argv[2], "w").write("window.CI=" + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";\n")
 PY
 rm -rf "$tmp"
+# make browsers fetch the new data instead of a cached copy
+h=$(md5sum data.js | cut -c1-10)
+sed -i "s#<script src=\"data.js[^\"]*\"></script>#<script src=\"data.js?v=$h\"></script>#" index.html
 echo "data.js rebuilt"
